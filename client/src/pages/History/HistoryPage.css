@@ -22,7 +22,7 @@
 .history-thumb {
   display: block;
   aspect-ratio: 1;
-  background: conic-gradient(#1b2942 0 25%, #101a2e 0 50%, #1b2942 0 75%, #101a2e 0);
+  background: conic-gradient(#e5e5e5 0 25%, #ffffff 0 50%, #e5e5e5 0 75%, #ffffff 0);
   background-size: 16px 16px;
 }
 
@@ -70,7 +70,7 @@
 .history-text {
   margin: 2px 0 0;
   font-size: 0.68rem;
-  color: #93c5fd;
+  color: #b12b00;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,9 +90,9 @@
 }
 
 .history-actions .chip.danger {
-  background: #7f1d1d;
-  border-color: #991b1b;
-  color: #fecaca;
+  background: #fff1eb;
+  border-color: var(--accent);
+  color: #111;
 }
 
 .empty-state {

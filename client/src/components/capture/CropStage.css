@@ -8,7 +8,7 @@
   position: relative;
   width: 100%;
   height: min(58vh, 520px);
-  background: #05070d;
+  background: #111;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--border);

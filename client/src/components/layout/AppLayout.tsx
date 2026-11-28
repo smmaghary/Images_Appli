@@ -25,7 +25,7 @@ const AppLayout = () => {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-title">
-          <span className="app-logo">◆</span>
+          <img className="app-logo" src="/logo.jpeg" alt="Logo MADARIS" width={48} height={48} />
           <div>
             <h1>Capture Produits</h1>
             <p>

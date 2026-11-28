@@ -14,8 +14,8 @@
 }
 
 .color-dot.active {
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 2px #38bdf866;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #f23a0366;
 }
 
 .position-grid {
@@ -41,8 +41,8 @@
 
 .position-cell.active {
   border-color: var(--accent);
-  background: #1d2f52;
-  color: #fff;
+  background: #fff1eb;
+  color: #111;
 }
 
 .switch-row {
@@ -80,14 +80,14 @@
   font-weight: 700;
   padding: 6px 10px;
   border-radius: 999px;
-  background: #052e22;
-  color: #a7f3d0;
-  border: 1px solid #065f46;
+  background: #fff1eb;
+  color: #111;
+  border: 1px solid var(--accent);
   white-space: nowrap;
 }
 
 .code-badge.new {
-  background: #1e293b;
-  color: #cbd5e1;
+  background: var(--surface-2);
+  color: var(--text);
   border-color: var(--border-strong);
 }

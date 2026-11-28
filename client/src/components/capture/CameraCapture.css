@@ -19,7 +19,7 @@
   width: 100%;
   aspect-ratio: 3 / 4;
   max-height: 62vh;
-  background: #05070d;
+  background: #111;
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -65,8 +65,8 @@
   min-height: 62px;
   border-radius: 999px;
   border: 2px solid #ffffff33;
-  background: linear-gradient(180deg, #2563eb, #1d4ed8);
-  color: #fff;
+  background: var(--accent);
+  color: #111;
   font-size: 1.05rem;
   font-weight: 700;
   cursor: pointer;
@@ -135,7 +135,7 @@
 
 .camera-tab.active {
   background: var(--accent);
-  color: #fff;
+  color: #111;
 }
 
 .camera-tab:disabled {

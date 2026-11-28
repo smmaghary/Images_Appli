@@ -27,9 +27,9 @@
 
 .zone-box {
   position: absolute;
-  border: 2px solid #38bdf8;
-  background: #38bdf81f;
-  box-shadow: 0 0 0 9999px rgba(3, 7, 16, 0.55);
+  border: 2px solid var(--accent);
+  background: #f23a031f;
+  box-shadow: 0 0 0 9999px rgba(17, 17, 17, 0.55);
   border-radius: 4px;
   pointer-events: none;
 }
