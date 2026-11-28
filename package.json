@@ -1,0 +1,28 @@
+{
+  "name": "images-appli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Application locale de capture et traitement d'images produits (React + Express)",
+  "workspaces": ["client", "server"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c magenta,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:client": "npm run dev --workspace=client",
+    "dev:server": "npm run dev --workspace=server",
+    "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "start": "npm run start --workspace=server",
+    "check": "biome check . && npm run check-types --workspaces --if-present",
+    "check:fix": "biome check --write .",
+    "test": "npm run test --workspaces --if-present",
+    "models:fetch": "npm run models:fetch --workspace=server",
+    "cert": "npm run cert --workspace=server",
+    "lan:info": "node ./bin/lanInfo.js",
+    "clean": "node ./bin/clean.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "concurrently": "^9.2.5"
+  }
+}

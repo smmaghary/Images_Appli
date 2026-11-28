@@ -1,0 +1,29 @@
+node_modules/
+dist/
+coverage/
+npm-cache/
+*.log
+.env
+.env.*
+!.env.sample
+
+# Modèles ONNX de détourage (téléchargés via npm run models:fetch)
+server/models/*.onnx
+server/models/*.json
+!server/models/.gitkeep
+
+# Données locales (historique, produits) et caches
+server/storage/data/
+server/tmp/
+server/output/
+.tmp-test-output/
+!server/storage/data/.gitkeep
+!server/tmp/.gitkeep
+
+# Certificat HTTPS auto-signé
+certs/
+
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

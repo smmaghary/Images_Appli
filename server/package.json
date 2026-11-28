@@ -1,0 +1,40 @@
+{
+  "name": "@images-appli/server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API Express de traitement d'images (détourage ONNX, compositing sharp, écriture disque)",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "tsx watch ./src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "check-types": "tsc --noEmit",
+    "test": "jest --verbose --passWithNoTests",
+    "models:fetch": "tsx ./scripts/fetchModels.ts",
+    "cert": "tsx ./scripts/makeCert.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "onnxruntime-node": "^1.31.1",
+    "sharp": "^0.35.5",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.23",
+    "@types/jest": "^29.5.14",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^22.18.0",
+    "@types/supertest": "^6.0.3",
+    "jest": "^29.7.0",
+    "selfsigned": "^5.5.0",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

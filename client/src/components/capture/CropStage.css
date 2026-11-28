@@ -1,0 +1,27 @@
+.crop-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.crop-stage {
+  position: relative;
+  width: 100%;
+  height: min(58vh, 520px);
+  background: #05070d;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.crop-presets {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.crop-presets::-webkit-scrollbar {
+  display: none;
+}

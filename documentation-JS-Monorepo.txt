@@ -1,0 +1,267 @@
+📘 Documentation — Méthodologie de travail du monorepo JS
+1. Ce qu'est ce framework
+C'est un monorepo full-stack TypeScript reposant sur l'architecture React → Express → MySQL. Le dépôt unique contient deux applications (client + serveur) qui sont orchestrées depuis la racine grâce aux npm workspaces.
+
+Élément	Technologie	Version
+Workspace client (@js-monorepo/client)	React + Vite + React Router	React 19, Vite 6
+Workspace serveur (@js-monorepo/server)	Express + mysql2	Express 4, mysql2 3
+Données	MySQL 8	Docker
+Langage	TypeScript (strict)	5.8
+Qualité	Biome (lint + format)	1.9.4
+Tests	Jest + Supertest + ts-jest	29
+Data fetching	TanStack Query	5
+CI/CD	GitHub Actions + Traefik / Vercel / Cloud Run	—
+Le projet porte le nom my-project, mais les deux workspaces internes sont nommés @js-monorepo/client et @js-monorepo/server — c'est le nom du framework de l'école.
+
+2. Le monorepo et les workspaces npm
+Le fichier racine package.json déclare :
+
+json
+Copy
+"workspaces": ["client", "server"]
+Cela signifie :
+
+Un seul npm install à la racine installe les dépendances des deux apps (hoisting vers node_modules racine).
+Un seul package-lock.json racine verrouille tout.
+On peut cibler un workspace précis avec npm run X --workspace=server ou npm run X --workspaces.
+Les scripts racine sont le point d'entrée unique de la méthodologie.
+
+3. Orchestration des scripts (le cœur de la méthode)
+Commande	Ce qu'elle fait
+npm install	Installe client + serveur (workspaces)
+npm run dev	Lance les deux serveurs en parallèle via concurrently (npm:dev:*)
+npm run dev:client	Lance uniquement Vite (vite --host)
+npm run dev:server	Lance uniquement le serveur (tsx watch ./src/main)
+npm run build	Génère le sitemap puis build tous les workspaces
+npm run check	biome check (fichiers staged) + tsc --noEmit des deux workspaces
+npm run check:fix	biome check --write (corrige automatiquement)
+npm run test	Exécute les tests de tous les workspaces
+npm run db:migrate	Recrée la BDD depuis schema.sql (via workspace server)
+npm run db:seed	Remplit la BDD via les seeders (via workspace server)
+npm run clean	Supprime node_modules + package-lock.json
+npm run start	Démarre le serveur compilé (prod)
+Scripts des workspaces :
+
+client : check-types (tsc --noEmit), dev (vite --host), build (sitemap + vite build), preview.
+server : check-types, dev (tsx watch), build (tsc), start (node dist/src/main.js), db:migrate, db:seed, watch:imports, test (jest --verbose).
+4. Cycle de vie d'une requête (flux de données)
+Copy
+React (event) → Fetcher → HTTP → Express (router) → Action → Repository → SQL → MySQL
+                                    ↑                                            ↓
+React (render) ← Fetcher ← réponse HTTP ← json ← Action ← rows ← Repository ← MySQL
+La règle de séparation est stricte :
+
+router.ts : déclare la route HTTP.
+XxxActions.ts : gère la requête/réponse HTTP (validation, statuts).
+XxxRepository.ts : gère uniquement l'accès aux données (SQL ou fichier).
+5. Structure des dossiers (réelle, observée)
+Copy
+my-project/
+├── client/                    → app React
+│   ├── src/
+│   │   ├── components/        → composants (catalog/, layout/, common/, admin/)
+│   │   ├── pages/             → pages (Home/, Cart/, ProductDetail/, Admin/, ...)
+│   │   ├── contexts/          → état global (CartContext, AuthContext, ...)
+│   │   ├── hooks/             → hooks custom (useProducts, useSEO, ...)
+│   │   ├── lib/               → utilitaires (api.ts, queryClient.ts, image.ts, ...)
+│   │   ├── services/          → services externes (whatsappService)
+│   │   ├── types/             → interfaces TypeScript (types/index.ts)
+│   │   ├── main.tsx           → routes + providers
+│   │   └── App.tsx            → inutilisé (routing déporté dans main.tsx)
+│   ├── public/                → assets statiques
+│   ├── vite.config.ts, tsconfig.json, index.html, .env.sample
+├── server/                    → API Express
+│   ├── src/
+│   │   ├── app.ts             → config Express (helmet, CORS, rate-limit, erreurs)
+│   │   ├── main.ts            → point d'entrée (dotenv, tracing, listen)
+│   │   ├── router.ts          → déclaration des routes
+│   │   ├── modules/<feature>/ → XxxActions.ts + XxxRepository.ts
+│   │   ├── middlewares/       → verifyAdminKey.ts, ...
+│   │   ├── services/          → cacheService.ts, ...
+│   │   ├── types/express/     → extension du type Request
+│   │   └── tracing.ts         → OpenTelemetry (optionnel)
+│   ├── database/              → client.ts, schema.sql, fixtures/, checkConnection.ts
+│   ├── bin/                   → migrate.ts, seed.ts
+│   ├── tests/                 → install.test.ts, <module>/routes.spec.ts
+│   └── jest.config.js, tsconfig.json, .env.sample
+├── migrations/                → migrations SQL versionnées (001_init_schema.sql, ...)
+├── bin/                       → clean.js, generateSitemap.js
+├── .github/workflows/         → check.yml, deploy-traefik.yml, remove.yml
+├── docker-compose.yml         → web + database
+├── docker-compose.dev.yml     → database seule
+├── docker-compose.prod.yml    → déploiement Traefik
+└── Dockerfile                 → node:20-alpine
+6. Méthodologie Backend
+6.1 Anatomie d'un module (pattern route → action → repository)
+Le module products (fichier réel) illustre le pattern :
+
+① Route — server/src/router.ts
+
+ts
+Copy
+router.get("/api/products", productsTxtActions.browse);
+router.get("/api/products/code/:code", productsTxtActions.read);
+router.get("/api/products/search", productsTxtActions.search);
+// ...
+② Action — XxxActions.ts : un objet de handlers typés RequestHandler, avec try/catch → next(err) :
+
+ts
+Copy
+const browse: RequestHandler = async (_req, res, next) => {
+  try {
+    const products = await productsRepository.readAll();
+    res.json(products);
+  } catch (err) {
+    next(err);
+  }
+};
+export default { browse, read, /* ... */ };
+③ Repository — XxxRepository.ts : une classe exportée en singleton (export default new XxxRepository()), qui concentre l'accès aux données.
+
+⚠️ Ton projet a une particularité pédagogique : products+fichiertxt/productsRepository.ts lit un fichier products.txt (et non MySQL) pour le catalogue, tandis que database/schema.sql + seo/products ciblent MySQL. Les deux patterns coexistent : Repository-SQL et Repository-fichier. La méthode reste identique — seul l'accès aux données change.
+
+6.2 Convention REST
+Opération	Méthode	URL	SQL	Succès	Erreur
+Browse	GET	/api/items	SELECT	200 + liste	—
+Read	GET	/api/items/:id	SELECT	200 + item	404 si invalide
+Add	POST	/api/items	INSERT	201 + id	400 si corps invalide
+Edit	PUT	/api/items/:id	UPDATE	204	400 / 404
+Destroy	DELETE	/api/items/:id	DELETE	204	404
+6.3 app.ts : l'ordre des middlewares compte
+Fichier très commenté et pédagogique. Ordre observé :
+
+app.set("trust proxy", 1) (IP réelle derrière load balancer).
+Helmet (sécurité HTTP headers).
+CORS avec whitelist (pas cors() ouvert) : localhost:5173/3000/8080, CLIENT_URL, et regex *.vercel.app.
+express.json() (parsing du corps).
+Rate limiting (express-rate-limit) monté après CORS (sinon les réponses 429 perdent les headers CORS).
+Headers SEO (X-Robots-Tag), cache, redirection HTTPS en prod.
+Montage du router.
+Service des fichiers statiques (server/public puis client/dist + fallback SPA app.get("*")).
+Middleware d'erreur en dernier (logErrors).
+6.4 Base de données
+database/client.ts : pool mysql2/promise, exporte client + types Result, Rows, DatabaseClient. Gère aussi le socket Cloud SQL (DB_HOST commençant par /cloudsql/).
+bin/migrate.ts : drop database → create database → exécute schema.sql. ⚠️ C'est destructif (drop) : conçu pour le dev.
+bin/seed.ts : résout les dépendances entre seeders (résolveur récursif), tronque (via delete pour contourner les FK), puis insère.
+fixtures/AbstractSeeder.ts : classe de base avec faker, insert({ refName }), getRef() pour lier les seeders.
+migrations/ : migrations SQL versionnées NNN_description.sql, versionnées dans Git (.gitignore a une exception !migrations/*.sql). Convention documentée dans migrations/README.md.
+6.5 Étendre le type Request Express
+Dans server/src/types/express/index.d.ts :
+
+ts
+Copy
+export type {};
+declare global {
+  namespace Express {
+    export interface Request {
+      // user?: { ... }
+    }
+  }
+}
+6.6 Tests
+server/tests/install.test.ts : tests de « bonne installation » (.env présent, .env.sample conservé, connexion BDD, migration exécutée).
+server/tests/item/routes.spec.ts : tests d'intégration Supertest sur l'app Express, en mockant databaseClient.query avec jest.spyOn. Pattern à reproduire pour chaque module.
+7. Méthodologie Frontend
+7.1 Routing (React Router v7)
+Tout le routing est centralisé dans client/src/main.tsx via createBrowserRouter + RouterProvider (le fichier App.tsx est devenu inutile). Structure :
+
+Routes publiques sous un RootLayout (header/footer).
+Routes admin protégées par <AdminProtectedRoute> (guard).
+7.2 Data fetching (TanStack Query)
+Config globale dans lib/queryClient.ts : staleTime 5 min, gcTime 10 min, retry: 1, refetchOnWindowFocus: false.
+Les appels API sont encapsulés dans des hooks (hooks/useProducts.ts) qui déclarent queryKey + queryFn, avec enabled pour les requêtes conditionnelles :
+ts
+Copy
+useQuery({
+  queryKey: ["products", "code", code],
+  queryFn: async () => {
+    const res = await fetch(`${API_BASE_URL}/api/products/code/${encodeURIComponent(code)}`);
+    if (!res.ok) throw new Error(`Produit ${code} non trouvé`);
+    return res.json();
+  },
+  enabled: !!code,
+});
+7.3 État global (Context API)
+Chaque domaine a son provider + son hook (useCart(), etc.) empilés dans main.tsx :
+
+Copy
+QueryClientProvider > LocaleProvider > AdminProvider > AuthProvider > WishlistProvider > CartProvider > RayonsProvider > RouterProvider
+Le CartContext illustre le pattern : état + localStorage (persistance avec expiration 30 jours) + validation + tracking GA4.
+
+7.4 Organisation du code client
+components/ découpés par domaine : catalog/, layout/, common/, admin/.
+pages/ : une page = un dossier (.tsx + .css).
+lib/ : api.ts (URL de base), image.ts (résolution/optimisation des URLs d'images GCS), queryClient.ts, gtag.ts, fonts.ts, productPrice.ts (+ son test productPrice.test.ts).
+types/ : interfaces métier centralisées.
+7.5 Variables d'environnement Vite
+Préfixe obligatoire VITE_ (exposées via import.meta.env.VITE_XXX).
+client/.env.sample fournit VITE_API_URL=http://localhost:3310.
+⚠️ Incohérence détectée : client/.env.sample définit VITE_API_URL, mais client/src/lib/api.ts lit import.meta.env.VITE_API_BASE_URL. Les deux noms ne correspondent pas — à harmoniser.
+
+8. Qualité de code & outillage
+Biome (biome.json) : formatter (indentation espaces, double quotes), linter (recommended, noExplicitAny désactivé), organizeImports. Remplace ESLint + Prettier.
+TypeScript strict : server/tsconfig.json (strict: true, module CommonJS, outDir: dist) et client/tsconfig.json (mode bundler, noEmit, JSX react-jsx).
+Git hooks : prepare configure core.hooksPath .git-hooks ; commit-msg appelle commitlint (Conventional Commits).
+validate-branch-name : configuré mais désactivé ("pattern": ".*").
+commitlint.config.js : étend config-conventional mais désactivé (ignores: [() => true]).
+ℹ️ Le lint, le commitlint et le contrôle de nom de branche sont présents mais neutralisés dans ce dépôt. C'est une dérive par rapport au template de base (qui les active) — à réactiver si tu veux la rigueur complète.
+
+9. CI/CD & Déploiement
+Workflow	Déclencheur	Action
+check.yml	PR vers develop/dev	biome ci + tsc --noEmit (client & server)
+deploy-traefik.yml	push vers staging	SSH sur VPS + js-project.sh (Traefik)
+remove.yml	workflow_dispatch (manuel)	Retire le projet du VPS
+Cibles de déploiement observées :
+
+Client : Vercel (client/vercel.json pour rewrites SPA + sitemap + robots).
+API : Cloud Run (main.ts gère PORT, le pool gère le socket Cloud SQL).
+Images : Google Cloud Storage (bucket madaris-images).
+Sitemap : généré au build par bin/generateSitemap.js (fetch de /sitemap.xml de l'API → client/public/sitemap.xml).
+10. Docker & BDD locale
+docker-compose.yml : services web (build + npm run dev) et database (MySQL 8, healthcheck, port publié 3307→3306).
+docker-compose.dev.yml : base de données seule (quand on lance le serveur en local via npm run dev).
+docker-compose.prod.yml : build + start, réseau Traefik proxy, labels de routage.
+database-setup.sh : octroie les privilèges à l'utilisateur MySQL au démarrage du conteneur.
+refresh-local-db.sh : rafraîchit la BDD locale.
+11. Workflow de travail type (méthodologie de A à Z)
+text
+Copy
+1. Installer le plugin Biome dans VSCode
+2. git clone <repo> && cd <repo>
+3. npm install                      → installe les deux workspaces
+4. Créer server/.env et client/.env  → copier depuis .env.sample (NE PAS les supprimer)
+5. docker compose up -d             → démarre MySQL (ou docker compose -f docker-compose.dev.yml up -d)
+6. npm run db:migrate               → recrée le schéma
+   npm run db:seed                 → (optionnel) données de test
+7. npm run dev                      → client + serveur dans un seul terminal
+8. Travailler par branche : git switch -c feature/ma-fonctionnalite
+9. Développer côté serveur : router → action → repository (puis BDD)
+10. Développer côté client : page → composant → hook (React Query) → context
+11. npm run check                    → Biome + types TypeScript
+    npm run check:fix              → (auto-correction)
+12. npm run test                     → Jest + Supertest
+13. git add && git commit -m "feat: ..." (Conventional Commits)
+14. git push && ouvrir une PR        → déclenche check.yml
+15. Merge sur staging                → déploiement Traefik automatique
+12. Bonnes pratiques du framework (résumé)
+Sécurité : valider/échapper les entrées, HTTPS, hash des mots de passe (argon2), CORS en whitelist, helmet, rate-limit, comparaison timing-safe des clés admin (vu dans verifyAdminKey.ts).
+Code : principes SOLID, TypeScript strict, style Biome, tests sur les fonctionnalités critiques.
+Environnement : secrets jamais commités, .env.sample comme modèle, préfixe VITE_ côté client, convention PROJECT_NAME_SPECIFIC_NAME côté déploiement.
+13. Constats d'analyse — points d'attention ⚠️
+🔴 Secret SMTP exposé : server/.env.sample contient un vrai mot de passe d'application Gmail (SMTP_PASS=jjxq oesu ykxs fvts) et une vraie adresse. Ce fichier est (ou a été) versionné → à révoquer immédiatement et à remplacer par une valeur placeholder.
+🔴 Credentials BDD dans le client : client/src/lib/database.ts importe mysql2/promise côté client avec des identifiants en dur. Une connexion MySQL n'a jamais sa place dans un navigateur (SPA React) — ce code est probablement un résidu à supprimer, l'accès aux données doit passer par l'API.
+🟠 Variables d'env incohérentes : VITE_API_URL (dans .env.sample) vs VITE_API_BASE_URL (dans api.ts).
+🟠 Outillage neutralisé : commitlint, validate-branch-name, et de nombreuses routes (commande, SEO, admin) sont commentées/désactivées.
+🟠 Fichiers compilés commités : server/database/client.js (build) présent dans le dépôt alors que dist/ est normalement gitignoré.
+🟠 db:migrate destructif : drop database à chaque exécution — ne pas lancer en production.
+🟡 Deux sources de vérité produits : products.txt (fichier) et schema.sql/MySQL coexistent ; à clarifier pour éviter la confusion.
+14. Commandes essentielles (aide-mémoire)
+bash
+Copy
+npm install                 # tout installer
+npm run dev                 # client + serveur
+npm run check               # Biome + TypeScript
+npm run test                # tests
+npm run db:migrate          # schéma BDD
+npm run db:seed             # données de test
+docker compose up -d        # MySQL
